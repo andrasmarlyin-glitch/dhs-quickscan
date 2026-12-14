@@ -1,9 +1,9 @@
-# Automatikus Gmail-küldés – 1.2
+# Automatikus Gmail-küldés – 1.3.1 (TESZTÜZEM)
 
 Feladó: andras.marlyin@gmail.com
 Címzett: mr.marlyin@gmail.com
 
-Az 1.2 változat helyi mentés után kezdeményez küldést, szöveges összesítővel és CSV-melléklettel. A feladó és címzett szerveroldalon rögzített. A telefon megkapja a Gmail által visszaadott üzenetazonosítót; csak ekkor jelenik meg az elküldve állapot.
+Az alkalmazás helyi mentés után kezdeményez küldést. Tesztüzemben az e-mail tárgya [TESZT] jelöléssel kezdődik, szöveges összesítővel és CSV-melléklettel. A feladó és címzett szerveroldalon rögzített. A telefon megkapja a Gmail által visszaadott üzenetazonosítót; csak ekkor jelenik meg az elküldve állapot.
 
 ## Bekapcsolás feltételei
 
