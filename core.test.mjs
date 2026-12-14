@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import{parseCode,take,csv,validateWithdrawal as checkedWithdrawal,expiryStatus,expiryISO,decodeScan,combineScans,batchId,validateBatch,validateDispatch,dispatchRows}from'./core.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import{parseCode,take,csv,validateWithdrawal as checkedWithdrawal,expiryStatus,expiryISO,decodeScan,combineScans,batchId,validateBatch,validateDispatch,dispatchRows,recoverEmailStates}from'./core.js';
 test('GS1 zárójeles és FNC1 kód',()=>{const a=parseCode('(01)05901234567893(17)291231(10)DEMO(21)ABC');assert.deepEqual(a,{gtin:'05901234567893',expiry:'291231',lot:'DEMO',serial:'ABC'});assert.deepEqual(parseCode(']d201059012345678931729123110DEMO\x1d21ABC'),a);});
 test('EAN normalizálás',()=>assert.equal(parseCode('4012345678901').gtin,'04012345678901'));
 test('hibás GS1 és dátum elutasítása',()=>{for(const s of ['','hello','(01)123','(01)05901234567893(17)291332','(01)05901234567893(17)290230','(01)05901234567893(99)X'])assert.throws(()=>parseCode(s));});
@@ -123,4 +123,15 @@ test('photo scanner collects multiple barcode results',async()=>{
  assert.match(app,/async function readImageCodes\(url\)/);
  assert.match(app,/for\(const raw of codes\)/);
  assert.match(app,/\[\[0,\.52\],\[\.35,\.5\],\[\.48,\.52\]/);
+});
+
+test('beragadt e-mailküldés ellenőrizendő állapotba kerül',()=>{
+ const orders=[{id:'a',email:{status:'sending'}},{id:'b',email:{status:'sent'}},{id:'c',email:{status:'pending'}},{id:'d'}];
+ const result=recoverEmailStates(orders);
+ assert.equal(result.changed,true);
+ assert.equal(result.orders[0].email.status,'unknown');
+ assert.ok(result.orders[0].email.recoveredAt);
+ assert.equal(result.orders[1].email.status,'sent');
+ assert.equal(result.orders[2].email.status,'pending');
+ assert.equal(recoverEmailStates(result.orders).changed,false);
 });

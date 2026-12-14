@@ -1,21 +1,33 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
-import {csv,dispatchRows,expiryISO} from '../../core.js';
+import {csv,dispatchRows,expiryISO,validateDispatch} from '../../core.js';
 const FROM='andras.marlyin@gmail.com',TO='mr.marlyin@gmail.com';
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const digest=value=>createHash('sha256').update(value).digest();
-export function validateMailOrder(order){
- if(!order||!/^[-a-zA-Z0-9]{1,80}$/.test(order.id||''))throw Error('Hibás kivitelazonosító.');
- if(!order.sales?.trim()||order.sales.length>80||!order.partner?.trim()||order.partner.length>120)throw Error('Hiányzó név vagy célkórház.');
+export function validateMailOrder(order,now=new Date()){
+ if(!order||typeof order.id!=='string'||!/^[-a-zA-Z0-9]{1,80}$/.test(order.id))throw Error('Hibás kivitelazonosító.');
+ if(typeof order.sales!=='string'||!order.sales.trim()||order.sales.length>80||typeof order.partner!=='string'||!order.partner.trim()||order.partner.length>120)throw Error('Hiányzó név vagy célkórház.');
  if(typeof order.time!=='string'||!Number.isFinite(Date.parse(order.time)))throw Error('Hibás időpont.');
+ if(Date.parse(order.time)>now.getTime()+24*60*60*1000)throw Error('A kivitel időpontja a jövőben van.');
  if(!Array.isArray(order.items)||order.items.length<1||order.items.length>200)throw Error('Hibás tétellista.');
  if(typeof order.note!=='string'||order.note.length>1000)throw Error('Hibás megjegyzés.');
- for(const i of order.items){if(!/^\d{14}$/.test(i.gtin||'')||typeof i.lot!=='string'||!i.lot.trim()||i.lot.length>20||!Number.isSafeInteger(i.qty)||i.qty<1)throw Error('Hibás tétel.');expiryISO(i.expiry);if(typeof i.raw!=='string'||i.raw.length>16000)throw Error('Hibás nyers kód.');}
+ if(order.nearApproved!==undefined&&typeof order.nearApproved!=='boolean')throw Error('Hibás közeli-lejárat jóváhagyás.');
+ for(const i of order.items){
+  if(!i||typeof i!=='object')throw Error('Hibás tétel.');
+  if(i.name!==undefined&&(typeof i.name!=='string'||i.name.length>160))throw Error('Hibás terméknév.');
+  if(i.serial!==undefined&&(typeof i.serial!=='string'||i.serial.length>20))throw Error('Hibás sorozatszám.');
+  if(!Number.isSafeInteger(i.qty)||i.qty<1||i.qty>10000)throw Error('Hibás darabszám.');
+  if(typeof i.raw!=='string'||!i.raw||i.raw.length>16000)throw Error('Hibás nyers kód.');
+ }
+ // Ugyanaz az ellenőrzés szerveroldalon is, mint a telefonon: GTIN-ellenőrzőszám,
+ // LOT, darabszám, sorozatszám-duplázás, lejárt és közeli lejárat.
+ // A lejáratot a kivitel időpontjához mérjük, mert az e-mail offline késhet.
+ validateDispatch(order.items.map(i=>({...i,parsed:true})),order.sales,order.partner,new Date(order.time),{general:true,nearExpiry:order.nearApproved===true});
  return order;
 }
 export function buildMail(order){
  validateMailOrder(order);
- const subject='DHS raktári kivitel – '+order.sales+' → '+order.partner;
- const body=[`Kivitelazonosító: ${order.id}`,`Időpont: ${order.time}`,`Saleses neve: ${order.sales}`,`Mozgás: DHS raktár → ${order.partner}`,`Megjegyzés: ${order.note||'—'}`,'',...order.items.map((i,n)=>`${n+1}. ${i.name||i.gtin} | ${i.qty} db | GTIN: ${i.gtin} | LOT: ${i.lot} | lejárat: ${expiryISO(i.expiry)} | SN: ${i.serial||'—'}`),'',order.nearApproved?'A közeli lejáratú tételek kivitelét külön jóváhagyták.':''].join('\r\n');
+ const subject='[TESZT] DHS raktári kivitel – '+order.sales+' → '+order.partner;
+ const body=['TESZTÜZEM – ez a kivitel tesztadat, nem éles Dimension-rögzítés.',`Kivitelazonosító: ${order.id}`,`Időpont: ${order.time}`,`Saleses neve: ${order.sales}`,`Mozgás: DHS raktár → ${order.partner}`,`Megjegyzés: ${order.note||'—'}`,'',...order.items.map((i,n)=>`${n+1}. ${i.name||i.gtin} | ${i.qty} db | GTIN: ${i.gtin} | LOT: ${i.lot} | lejárat: ${expiryISO(i.expiry)} | SN: ${i.serial||'—'}`),'',order.nearApproved?'A közeli lejáratú tételek kivitelét külön jóváhagyták.':''].join('\r\n');
  const boundary='dhs_'+order.id;
  const encodedSubject=Buffer.from(subject).toString('base64');
  const encodePart=value=>Buffer.from(value).toString('base64').match(/.{1,76}/g).join('\r\n');

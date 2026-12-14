@@ -1,4 +1,6 @@
-# DHS QuickScan 1.2 – Raktári kivitel
+# DHS QuickScan 1.3.1 – Raktári kivitel (TESZTÜZEM)
+
+Jelenleg tesztüzem: a saleses nevek tesztnevek, az e-mailek tárgyában és szövegében TESZT jelölés szerepel.
 
 Cél: a raktáros távollétében a saleses több terméket olvas be, majd egy közös kivitelben a saját nevéhez és a célkórházhoz rendeli őket. Nincs készletfelvitel, készlethelyesbítés vagy készletcsökkentés.
 

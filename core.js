@@ -86,4 +86,13 @@ export function validateDispatch(items,sales,partner,now=new Date(),confirmation
  if(near&&confirmation.nearExpiry!==true)throw Error('90 napon belüli lejárat: külön megerősítés szükséges.');
  return {near,total:items.reduce((sum,item)=>sum+item.qty,0)};
 }
+export function recoverEmailStates(orders){
+ let changed=false;
+ const recovered=(orders||[]).map(order=>{
+  if(order?.email?.status!=='sending')return order;
+  changed=true;
+  return {...order,email:{...order.email,status:'unknown',recoveredAt:new Date().toISOString()}};
+ });
+ return {orders:recovered,changed};
+}
 export function dispatchRows(order){return order.items.map(item=>({...item,time:order.time,event:'Kivitel',sales:order.sales,partner:order.partner,note:[`Kivitelazonosító: ${order.id}`,'DHS raktár → '+order.partner,order.note,order.nearApproved?'Közeli lejárat külön jóváhagyva':''].filter(Boolean).join(' · ')}));}
